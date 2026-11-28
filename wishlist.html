@@ -461,6 +461,7 @@ header{background:var(--mocha);border-bottom:1px solid rgba(255,255,255,0.10);pa
 @keyframes spin{to{transform:rotate(360deg);}}
 .toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--surface);font-size:11px;padding:9px 18px;border-radius:2px;z-index:300;opacity:0;transition:opacity 0.2s;pointer-events:none;white-space:nowrap;}
 .toast.show{opacity:1;}
+.toast{white-space:normal;max-width:90vw;text-align:center;line-height:1.45;}
 
 /* Uniforms panel */
 .uniform-card{background:var(--surface);border:1px solid var(--border);border-radius:2px;padding:14px;margin-bottom:8px;}
@@ -548,6 +549,21 @@ header{border-bottom:none !important;box-shadow:none !important;}
 .owned-track{height:4px;background:rgba(180,150,0,0.15);border-radius:2px;overflow:hidden;margin-top:4px;}
 .owned-fill{height:100%;background:#b8960a;border-radius:2px;}
 .owned-actions{margin-top:9px;font-size:10.5px;color:var(--text-muted);}
+
+/* ══════════ 1 ΜΠΑΙΝΕΙ · 1 ΒΓΑΙΝΕΙ ══════════ */
+.out-box{padding:13px 14px;border:1.5px dashed var(--mocha);border-radius:4px;background:rgba(71,67,41,0.05);transition:all 0.15s;}
+.out-box.ok{border-style:solid;border-color:var(--green);background:var(--green-soft);}
+.out-box.shake{animation:commitShake 0.45s ease;border-color:var(--red);}
+.out-box select{font-family:var(--font-sans);font-size:12px;border:1px solid var(--border);background:var(--surface);padding:8px 9px;border-radius:1px;color:var(--text);outline:none;width:100%;-webkit-appearance:none;margin-top:8px;}
+.out-box select:focus{border-color:var(--accent);}
+.out-hint{font-size:10.5px;color:var(--text-muted);line-height:1.55;margin-top:7px;}
+.out-hint strong{font-weight:600;color:var(--text);}
+.out-suggest{font-family:var(--font-sans);font-size:9px;letter-spacing:0.08em;text-transform:uppercase;background:none;border:1px solid var(--mocha);color:var(--mocha);padding:3px 9px;border-radius:10px;cursor:pointer;margin-left:4px;}
+.out-suggest:hover{background:var(--mocha);color:var(--sand);}
+.item-out{font-size:9px;color:var(--text-muted);margin-top:2px;}
+.badge-noout{display:inline-block;font-size:7px;letter-spacing:0.08em;text-transform:uppercase;padding:1px 6px;border-radius:1px;margin-top:3px;margin-left:5px;background:rgba(71,67,41,0.08);color:var(--mocha);border:1px dashed var(--mocha);}
+.out-method-row{display:flex;flex-direction:column;gap:4px;margin-top:10px;}
+.out-method-row label{font-size:9px;letter-spacing:0.11em;text-transform:uppercase;color:var(--text-muted);}
 
 /* ══════════ NEVER AGAIN ══════════ */
 .na-toolbar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 14px 0;}
@@ -923,12 +939,21 @@ header{border-bottom:none !important;box-shadow:none !important;}
         <div class="iform-group full"><label>Σημειώσεις</label><textarea id="f-notes" placeholder="…" oninput="updateNeverFormWarning()"></textarea></div>
       </div>
       <div class="checkbox-row" style="margin-top:9px">
-        <input type="checkbox" id="f-replacement">
+        <input type="checkbox" id="f-replacement" onchange="renderOutgoingSelect()">
         <label for="f-replacement">🔄 Αντικατάσταση υπάρχοντος item — αναιρεί το δίμηνο</label>
       </div>
       <div class="checkbox-row" style="margin-top:6px">
         <input type="checkbox" id="f-nextyear">
         <label for="f-nextyear" id="f-nextyear-label">📅 Για του χρόνου — μένει στη λίστα αλλά πάει στο τέλος</label>
+      </div>
+    </div>
+
+    <div class="iform-section">
+      <div class="iform-section-title">🔁 1 μπαίνει · 1 βγαίνει *</div>
+      <div class="out-box" id="out-box">
+        <div style="font-size:11.5px;line-height:1.5;color:var(--text);">Τι θα βγει από την ντουλάπα σου όταν το αγοράσεις;</div>
+        <select id="f-outgoing" onchange="delete this.dataset.init;renderOutgoingHint()"></select>
+        <div class="out-hint" id="f-outgoing-hint"></div>
       </div>
     </div>
 
@@ -1245,6 +1270,31 @@ header{border-bottom:none !important;box-shadow:none !important;}
       <div id="purchase-limit-warning" class="limit-warning" style="display:none;"></div>
       <div id="purchase-na-warning" class="na-warning" style="display:none;margin:0 0 16px;"></div>
       <div id="purchase-owned-warning" class="owned-warning" style="display:none;margin:0 0 16px;"></div>
+      <div class="form-section" id="purchase-out-wrap">
+        <div class="form-section-title">🔁 1 μπαίνει · 1 βγαίνει</div>
+        <div class="out-box" id="purchase-out-box">
+          <div style="font-size:11.5px;line-height:1.5;color:var(--text);">Τι βγαίνει από την ντουλάπα;</div>
+          <select id="purchase-out-select" onchange="refreshPurchaseOut()"></select>
+          <div class="out-hint" id="purchase-out-status"></div>
+          <div class="out-method-row" id="purchase-out-method-row">
+            <label>Τι θα γίνει με αυτό;</label>
+            <select id="purchase-out-method" onchange="refreshPurchaseOut()" style="margin-top:0;">
+              <option value="">— Επιλογή —</option>
+              <option value="Sold">💰 Το πούλησα</option>
+              <option value="Donated">🤝 Το δώρισα (οργάνωση)</option>
+              <option value="Gifted">🎁 Το έδωσα σε φίλο/α</option>
+              <option value="Threw away">🗑 Το πέταξα</option>
+              <option value="Swapped">🔄 Swap</option>
+              <option value="Other">✏️ Άλλο</option>
+              <option value="later">⏳ Θα φύγει σύντομα — βάλ' το στο Review του Tracker</option>
+            </select>
+            <div id="purchase-out-sold-wrap" style="display:none;flex-direction:column;gap:4px;margin-top:6px;">
+              <label>Τιμή πώλησης (€)</label>
+              <input type="number" id="purchase-out-sold-price" step="0.01" min="0" placeholder="0.00" style="font-family:var(--font-sans);font-size:12px;border:1px solid var(--border);background:var(--surface);padding:8px 9px;border-radius:1px;color:var(--text);outline:none;">
+            </div>
+          </div>
+        </div>
+      </div>
       <div class="modal-actions">
         <button class="btn-sm" onclick="document.getElementById('purchase-modal').classList.remove('open');document.body.style.overflow='';">Ακύρωση</button>
         <button class="btn-sm primary" id="confirm-purchase-btn" onclick="confirmPurchase()">Καταγραφή</button>
@@ -2380,6 +2430,7 @@ function renderCard(item) {
         ${item.is_replacement ? '<span class="badge-repl">Αντικατάσταση</span>' : ''}
         ${isDeferred(item) ? `<span class="badge-nextyear">📅 ${deferTarget(item)}</span>` : ''}
         ${naMatches.length ? '<span class="badge-never">🚫 Never again</span>' : ''}
+        ${outgoingDisplay(item) ? `<div class="item-out">🔁 Βγαίνει: ${escHtml(outgoingDisplay(item))}</div>` : '<span class="badge-noout">🔁 Διάλεξε τι βγαίνει</span>'}
         </div>
       </div>
       <div class="col-date">${formatDate(item.created_at)}</div>
@@ -2647,6 +2698,11 @@ function openInlineForm(item = null) {
   document.querySelector('.app-tab').classList.add('active');
   document.getElementById('panel-wishlist').classList.add('active');
 
+  const outSel = document.getElementById('f-outgoing');
+  outSel.dataset.init = item && item.outgoing_item_id ? item.outgoing_item_id : '';
+  renderOutgoingSelect();
+  document.getElementById('out-box').classList.remove('shake');
+
   naAcknowledged = false;
   naOrigMatchIds = item ? findNeverAgainMatches(naCandidateFromItem(item)).map(m => m.entry.id) : [];
   updateNeverFormWarning();
@@ -2894,6 +2950,14 @@ async function saveItem() {
     return;
   }
   syncMaterialHidden();
+  const outVal = document.getElementById('f-outgoing').value;
+  if (!outVal && ownedState !== 'failed' && ownedItems.length) {
+    const box = document.getElementById('out-box');
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
+    showToast(ownedState === 'loading' ? 'Περίμενε να φορτώσει η ντουλάπα από τον Tracker' : '🔁 Διάλεξε τι βγαίνει από την ντουλάπα για να αποθηκευτεί');
+    return;
+  }
   if (!naCheckBeforeSave()) return;
 
   const btn = document.getElementById('save-btn');
@@ -2927,6 +2991,12 @@ async function saveItem() {
     notes: document.getElementById('f-notes').value.trim() || null,
     is_replacement: document.getElementById('f-replacement').checked,
     ...(() => {
+      const v = document.getElementById('f-outgoing').value || null;
+      const prevItem = editingId ? allItems.find(i => i.id === editingId) : null;
+      if (!v && ownedState === 'failed' && prevItem) return {};   // Tracker didn't load — keep what was saved
+      return { outgoing_item_id: v, outgoing_title: outgoingTitleFor(v, prevItem && prevItem.outgoing_title) };
+    })(),
+    ...(() => {
       const on = document.getElementById('f-nextyear').checked;
       const prevItem = editingId ? allItems.find(i => i.id === editingId) : null;
       const keep = prevItem && isDeferred(prevItem) ? deferTarget(prevItem) : null;
@@ -2958,6 +3028,11 @@ async function saveItem() {
   }
 
   btn.disabled = false; btn.textContent = 'Αποθήκευση';
+  if (error && /outgoing_/.test(error.message || '')) {
+    console.warn('Wishlist — τρέξε στο Supabase:\n' + OUT_SQL);
+    showToast('Λείπουν οι στήλες outgoing στη βάση — τρέξε πρώτα το SQL');
+    return;
+  }
   if (error) { showToast('Σφάλμα αποθήκευσης: ' + error.message); return; }
 
   closeModal();
@@ -3018,6 +3093,7 @@ function markPurchased(id) {
   naEl.innerHTML = naM.length ? naWarningHtml(naM, 'Πριν το πάρεις — στο παρελθόν κάτι παρόμοιο δεν δούλεψε:') : '';
   const ownC = naCandidateFromItem(item);
   showOwnedWarning(document.getElementById('purchase-owned-warning'), ownC.category, ownC.subcategory);
+  setupPurchaseOut(item);
   updatePurchaseVerdict(item);
   document.getElementById('purchase-modal').classList.add('open');
   document.body.style.overflow = 'hidden';
@@ -3157,6 +3233,17 @@ async function confirmPurchase() {
   if (!item) return;
   const purchasedAt = document.getElementById('purchase-date-input').value;
   if (!purchasedAt) { showToast('Βάλε ημερομηνία αγοράς'); return; }
+  // 1 μπαίνει · 1 βγαίνει
+  const outActive = document.getElementById('purchase-out-wrap').style.display !== 'none';
+  const outVal = outActive ? document.getElementById('purchase-out-select').value : (item.outgoing_item_id || '');
+  const outMethod = document.getElementById('purchase-out-method').value;
+  const outOwned = outVal && !outgoingIsGone(outVal) ? ownedItems.find(w => w.id === outVal) : null;
+  if (outActive) {
+    const box = document.getElementById('purchase-out-box');
+    const shake = msg => { box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); box.scrollIntoView({ behavior: 'smooth', block: 'center' }); showToast(msg); };
+    if (!outVal) { shake('🔁 Διάλεξε τι βγαίνει από την ντουλάπα'); return; }
+    if (outOwned && !outMethod) { shake('🔁 Πες τι γίνεται με αυτό που βγαίνει'); return; }
+  }
   const purchaseDate = new Date(purchasedAt);
   const createdAt = new Date(item.created_at);
   const hoursWaited = (purchaseDate - createdAt) / (1000 * 60 * 60);
@@ -3173,8 +3260,13 @@ async function confirmPurchase() {
     purchased: true, purchased_at: purchasedAt, purchase_year: purchaseYear,
     waited_two_months: waitedTwoMonths, purchase_category: purchCat,
     big_purchase: isBigPurchase,
+    ...(outActive && outVal ? { outgoing_item_id: outVal, outgoing_title: outgoingTitleFor(outVal, item.outgoing_title) } : {}),
   };
   let { error } = await sb.from('wishlist').update(purchaseUpdate).eq('id', id);
+  if (error && /outgoing_/.test(error.message || '')) {
+    delete purchaseUpdate.outgoing_item_id; delete purchaseUpdate.outgoing_title; // columns not created yet — save the purchase anyway
+    ({ error } = await sb.from('wishlist').update(purchaseUpdate).eq('id', id));
+  }
   if (error && /big_purchase/.test(error.message || '')) {
     delete purchaseUpdate.big_purchase; // column not created yet — save the purchase anyway
     ({ error } = await sb.from('wishlist').update(purchaseUpdate).eq('id', id));
@@ -3228,6 +3320,19 @@ async function confirmPurchase() {
     syncMsg = ' → 👗 Wardrobe';
   }
 
+  // 3. The piece that leaves → Tracker Gone (or Review)
+  if (outActive && outOwned) {
+    if (outMethod === 'later') {
+      const { error: rErr } = await sb.from('wardrobe').update({ archive_candidate: true }).eq('id', outOwned.id);
+      syncMsg += rErr ? ' · ⚠ Review απέτυχε' : ' · ⚠ Review';
+    } else {
+      const sold = parseFloat(document.getElementById('purchase-out-sold-price').value) || null;
+      const aErr = await archiveOwnedItem(outOwned, outMethod, sold, item.title);
+      if (aErr) { console.warn('Gone error:', aErr); syncMsg += ' · ⚠ Gone απέτυχε: ' + aErr.message; }
+      else syncMsg += ' · 📦 ' + outOwned.title + ' → Gone';
+    }
+  }
+
   btn.disabled = false; btn.textContent = 'Καταγραφή';
   document.getElementById('purchase-modal').classList.remove('open');
   document.body.style.overflow = '';
@@ -3239,6 +3344,7 @@ async function confirmPurchase() {
   showToast(`${v.icon} ${v.title}${syncMsg}`);
   await loadPurchases();
   renderBudgetBars();
+  await loadOwnedFromTracker();
 }
 
 // ── APP TABS ──
@@ -3629,10 +3735,11 @@ async function deleteUniform(id) {
 // Items in the Gone catalogue live in wardrobe_archive, so everything in «wardrobe» is still owned.
 let ownedItems = [];
 let ownedWearCounts = {};
+let ownedState = 'loading';   // loading · ok · failed
 async function loadOwnedFromTracker() {
   if (!currentUser) return;
   const { data, error } = await sb.from('wardrobe').select('*');
-  if (error) { console.warn('Wardrobe (Tracker) δεν φορτώθηκε:', error.message); return; }
+  if (error) { console.warn('Wardrobe (Tracker) δεν φορτώθηκε:', error.message); ownedState = 'failed'; renderOutgoingSelect(); return; }
   const counts = {};
   for (let from = 0; ; from += 1000) {
     const { data: logs, error: lErr } = await sb.from('wear_log').select('wardrobe_item_id').range(from, from + 999);
@@ -3642,7 +3749,9 @@ async function loadOwnedFromTracker() {
   }
   ownedItems = data || [];
   ownedWearCounts = counts;
+  ownedState = 'ok';
   updateOwnedFormWarning();
+  if (itemsLoaded) renderItems();
 }
 function ownedProgress(w) {
   const price = parseFloat(w.price);
@@ -3689,6 +3798,169 @@ function updateOwnedFormWarning() {
   const c1 = document.getElementById('f-cat1'), c2 = document.getElementById('f-cat2');
   if (!c1 || !c2) return;
   showOwnedWarning(document.getElementById('owned-form-warning'), c1.value || null, c2.value || null);
+  renderOutgoingSelect();
+}
+
+// ══════════ 1 ΜΠΑΙΝΕΙ · 1 ΒΓΑΙΝΕΙ ══════════
+// Every wishlist item must name the piece that leaves the wardrobe (from the Tracker) when it is bought.
+// Stored on the wishlist row: outgoing_item_id (Tracker wardrobe id, or '__gone__') + outgoing_title.
+// On purchase the outgoing piece goes to the Tracker's Gone (wardrobe_archive, same record as the Tracker) or to its Review.
+const OUT_GONE = '__gone__';
+const OUT_SQL = `alter table public.wishlist add column if not exists outgoing_item_id text;
+alter table public.wishlist add column if not exists outgoing_title text;`;
+function ownedTotalWear(w) { return (parseInt(w.prev_worn, 10) || 0) + (ownedWearCounts[w.id] || 0); }
+function reservedOutIds(exceptId) {
+  return allItems.filter(i => i.id !== exceptId && i.outgoing_item_id && i.outgoing_item_id !== OUT_GONE).map(i => i.outgoing_item_id);
+}
+function ownedOptionLabel(w) {
+  const p = ownedProgress(w);
+  const t = ownedTotalWear(w);
+  return `${w.title || '—'}${w.brand ? ' · ' + w.brand : ''} — ${p ? `${p.total}/${p.needed} χρήσεις` : `${t} χρήσεις`}`;
+}
+function ownedSortKey(w) { const p = ownedProgress(w); return p ? p.pct : 1000 + ownedTotalWear(w); }
+// Fills a <select> with the wardrobe: same subcategory → same category → the rest (by category), least-worn first.
+function fillOutgoingSelect(sel, { cat1, cat2, exceptId, current, currentTitle, allowGone }) {
+  const reserved = reservedOutIds(exceptId);
+  const avail = ownedItems.filter(w => !reserved.includes(w.id) || w.id === current).sort((a, b) => ownedSortKey(a) - ownedSortKey(b));
+  const c1 = w => w.cat1 || w.category || 'Άλλο';
+  const opt = w => `<option value="${escHtml(w.id)}">${escHtml(ownedOptionLabel(w))}</option>`;
+  const used = new Set();
+  let html = '<option value="">— Διάλεξε τι βγαίνει —</option>';
+  if (allowGone || current === OUT_GONE) html += `<option value="${OUT_GONE}">✓ Αυτό που αντικαθιστώ έχει ήδη φύγει</option>`;
+  if (current && current !== OUT_GONE && !ownedItems.some(w => w.id === current)) {
+    html += `<option value="${escHtml(current)}">✓ ${escHtml(currentTitle || 'Κομμάτι')} (έχει ήδη φύγει από τον Tracker)</option>`;
+  }
+  const group = (label, list) => { list = list.filter(w => !used.has(w.id)); if (!list.length) return; list.forEach(w => used.add(w.id)); html += `<optgroup label="${escHtml(label)}">${list.map(opt).join('')}</optgroup>`; };
+  if (cat1 && cat2) group(`Ίδια υποκατηγορία · ${cat2}`, avail.filter(w => c1(w) === cat1 && w.cat2 === cat2));
+  if (cat1) group(`Ίδια κατηγορία · ${cat1}`, avail.filter(w => c1(w) === cat1));
+  const rest = {};
+  avail.filter(w => !used.has(w.id)).forEach(w => (rest[c1(w)] = rest[c1(w)] || []).push(w));
+  Object.keys(rest).sort((a, b) => a.localeCompare(b)).forEach(k => group(k, rest[k]));
+  sel.innerHTML = html;
+  sel.value = current && [...sel.options].some(o => o.value === current) ? current : '';
+  return avail.length;
+}
+function outgoingIsGone(val) { return val === OUT_GONE || (!!val && !ownedItems.some(w => w.id === val)); }
+
+function renderOutgoingSelect() {
+  const sel = document.getElementById('f-outgoing');
+  if (!sel) return;
+  const editItemNow = editingId ? allItems.find(i => i.id === editingId) : null;
+  const current = sel.dataset.init !== undefined ? sel.dataset.init : sel.value;
+  fillOutgoingSelect(sel, {
+    cat1: document.getElementById('f-cat1').value || null,
+    cat2: document.getElementById('f-cat2').value || null,
+    exceptId: editingId,
+    current,
+    currentTitle: editItemNow ? editItemNow.outgoing_title : null,
+    allowGone: document.getElementById('f-replacement').checked,
+  });
+  renderOutgoingHint();
+}
+function renderOutgoingHint() {
+  const sel = document.getElementById('f-outgoing'), hint = document.getElementById('f-outgoing-hint'), box = document.getElementById('out-box');
+  if (!sel || !hint) return;
+  const val = sel.value;
+  box.classList.toggle('ok', !!val);
+  if (val) box.classList.remove('shake');
+  if (ownedState === 'loading') { hint.textContent = 'Φόρτωση ντουλάπας από τον Tracker…'; return; }
+  if (ownedState === 'failed') { hint.innerHTML = '⚠️ Δεν φόρτωσε η ντουλάπα από τον Tracker — μπορείς να αποθηκεύσεις και να το διαλέξεις αργότερα.'; return; }
+  if (!ownedItems.length) { hint.textContent = 'Η ντουλάπα στον Tracker είναι άδεια — δεν χρειάζεται να βγει κάτι.'; return; }
+  if (val) {
+    const w = ownedItems.find(x => x.id === val);
+    if (!w) { hint.innerHTML = '✓ Έχει ήδη φύγει — ο κανόνας τηρείται.'; return; }
+    const p = ownedProgress(w);
+    hint.innerHTML = `Όταν το αγοράσεις, <strong>${escHtml(w.title)}</strong> φεύγει στο Gone του Tracker${p ? ` · ${p.total}/${p.needed} χρήσεις${p.reached ? ' 🏆' : ''}` : ''}.`;
+    return;
+  }
+  // suggestion: least-worn piece in the same subcategory/category that is still free
+  const c1 = document.getElementById('f-cat1').value, c2 = document.getElementById('f-cat2').value;
+  const opts = [...sel.querySelectorAll('optgroup')][0];
+  const firstSame = c1 && opts && /^Ίδια/.test(opts.label) ? opts.querySelector('option') : null;
+  hint.innerHTML = firstSame
+    ? `💡 Πρόταση: <strong>${escHtml(firstSame.textContent)}</strong><button type="button" class="out-suggest" onclick="pickOutgoing('${escHtml(firstSame.value)}')">Επιλογή</button>`
+    : 'Χωρίς αυτό δεν αποθηκεύεται.';
+}
+function pickOutgoing(id) {
+  const sel = document.getElementById('f-outgoing');
+  delete sel.dataset.init;
+  sel.value = id;
+  renderOutgoingHint();
+}
+function outgoingTitleFor(val, fallback) {
+  if (!val) return null;
+  if (val === OUT_GONE) return 'Αντικατάσταση — έχει ήδη φύγει';
+  const w = ownedItems.find(x => x.id === val);
+  return w ? w.title : (fallback || null);
+}
+// Text for the card / details
+function outgoingDisplay(item) {
+  const v = item.outgoing_item_id;
+  if (!v) return null;
+  if (v === OUT_GONE) return 'το κομμάτι που αντικαθιστώ (έχει ήδη φύγει)';
+  const w = ownedItems.find(x => x.id === v);
+  if (w) return w.title;
+  return (item.outgoing_title || 'κομμάτι') + (ownedState === 'ok' ? ' (έχει ήδη φύγει)' : '');
+}
+
+// ── purchase modal part ──
+function setupPurchaseOut(item) {
+  const wrap = document.getElementById('purchase-out-wrap');
+  if (ownedState !== 'ok' || (!ownedItems.length && !item.outgoing_item_id)) { wrap.style.display = 'none'; return; }
+  wrap.style.display = '';
+  const { cat1, cat2 } = mapToTrackerCategory(item);
+  fillOutgoingSelect(document.getElementById('purchase-out-select'), {
+    cat1, cat2, exceptId: item.id, current: item.outgoing_item_id || '', currentTitle: item.outgoing_title, allowGone: !!item.is_replacement,
+  });
+  document.getElementById('purchase-out-method').value = '';
+  document.getElementById('purchase-out-sold-price').value = '';
+  refreshPurchaseOut();
+}
+function refreshPurchaseOut() {
+  const val = document.getElementById('purchase-out-select').value;
+  const status = document.getElementById('purchase-out-status');
+  const methodRow = document.getElementById('purchase-out-method-row');
+  const method = document.getElementById('purchase-out-method').value;
+  const box = document.getElementById('purchase-out-box');
+  box.classList.remove('shake');
+  document.getElementById('purchase-out-sold-wrap').style.display = method === 'Sold' ? 'flex' : 'none';
+  if (!val) {
+    methodRow.style.display = 'none'; box.classList.remove('ok');
+    status.innerHTML = 'Διάλεξε τι βγαίνει για να καταγραφεί η αγορά.';
+    return;
+  }
+  if (outgoingIsGone(val)) {
+    methodRow.style.display = 'none'; box.classList.add('ok');
+    status.innerHTML = '✓ Έχει ήδη φύγει — ο κανόνας τηρείται.';
+    return;
+  }
+  methodRow.style.display = 'flex';
+  box.classList.toggle('ok', !!method);
+  const w = ownedItems.find(x => x.id === val);
+  status.innerHTML = method === 'later'
+    ? `<strong>${escHtml(w.title)}</strong> μένει στον Tracker αλλά μπαίνει στο ⚠ Review, για να μην το ξεχάσεις.`
+    : method
+      ? `📦 <strong>${escHtml(w.title)}</strong> θα μετακινηθεί στο Gone του Tracker.`
+      : `Πες τι γίνεται με <strong>${escHtml(w.title)}</strong>.`;
+}
+// Moves the piece to the Tracker's Gone — same record the Tracker writes
+async function archiveOwnedItem(w, method, soldPrice, forTitle) {
+  const total = ownedTotalWear(w);
+  const rec = {
+    user_id: currentUser.id, original_id: w.id, title: w.title, brand: w.brand, cat1: w.cat1, cat2: w.cat2,
+    category: w.category, color: w.color, price: w.price, photo_url: w.photo_url,
+    purchase_year: w.purchase_year, purchase_month: w.purchase_month, purchased_at: w.purchased_at,
+    conscious_score: w.conscious_score, portfolio_type: w.portfolio_type,
+    total_wear_at_archive: total, cpw_at_archive: (w.price && total) ? w.price / total : null,
+    archive_method: method, archive_reason: null,
+    sold_price: method === 'Sold' ? soldPrice : null,
+    archive_notes: `1 μπαίνει · 1 βγαίνει — για «${forTitle}»`,
+    archived_at: new Date().toISOString(),
+  };
+  const { error } = await sb.from('wardrobe_archive').insert(rec);
+  if (error) return error;
+  const { error: delErr } = await sb.from('wardrobe').delete().eq('id', w.id);
+  return delErr || null;
 }
 
 // ══════════ NEVER AGAIN ══════════

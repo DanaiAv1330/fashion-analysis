@@ -60,6 +60,7 @@ body{font-family:var(--font-sans);font-weight:300;background:var(--bg);color:var
 .user-info{font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:rgba(255,255,255,0.5);}
 .btn-logout{font-family:var(--font-sans);font-size:9px;letter-spacing:0.09em;text-transform:uppercase;background:#C8962E;border:none;color:white;padding:5px 9px;cursor:pointer;border-radius:6px;transition:opacity 0.2s;}
 .btn-logout:hover{opacity:0.85;}
+@media(max-width:480px){.exp-txt{display:none;}}
 .btn-new-item{font-family:var(--font-sans);font-size:9px;letter-spacing:0.09em;text-transform:uppercase;background:#C8962E;color:white;border:none;padding:7px 14px;cursor:pointer;border-radius:6px;transition:opacity 0.2s;}
 
 /* BOTTOM NAV */
@@ -603,6 +604,7 @@ em{font-family:var(--font-script) !important;font-style:normal !important;font-w
   <div class="header-right">
     <div class="user-info" id="user-display"></div>
     <a href="wishlist.html" class="btn-logout" style="text-decoration:none;background:#5a4030;display:inline-flex;align-items:center;gap:4px;" title="Πήγαινε στο Wardrobe Wishlist">🛍 Wishlist</a>
+    <button class="btn-logout" id="btn-export" onclick="exportBackupXlsx()" title="Κατέβασε όλα σου τα δεδομένα σε Excel (backup — δεν αλλάζει τίποτα)">📥<span class="exp-txt"> Excel</span></button>
     <button class="btn-logout" onclick="handleLogout()">Έξοδος</button>
     <button class="btn-new-item" onclick="openItemModal()">+ Νέο</button>
   </div>
@@ -4457,6 +4459,119 @@ function showDashSub(sub,btn){
   if(sub==='purchases')loadPurchasesDash();
   if(sub==='targets')renderCpwTargetsEditor();
 }
+// ============ EXPORT → EXCEL (backup, read-only) ============
+// Re-reads everything from Supabase and downloads one .xlsx. Writes nothing back.
+// Readable sheets (with computed wears / CPW / ΔΑΝ™) + «raw_…» sheets = exact copy of every table, for a real backup.
+const XLSX_CDN='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+function loadXlsxLib(){
+  if(window.XLSX)return Promise.resolve(window.XLSX);
+  return new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=XLSX_CDN;sc.onload=()=>window.XLSX?res(window.XLSX):rej(new Error('XLSX'));sc.onerror=()=>rej(new Error('Δεν φόρτωσε η βιβλιοθήκη Excel'));document.head.appendChild(sc);});
+}
+function xRound(n,d=2){return(n===null||n===undefined||isNaN(n))?null:Math.round(n*Math.pow(10,d))/Math.pow(10,d);}
+function xCell(v){
+  if(v===null||v===undefined)return null;
+  if(Array.isArray(v)||typeof v==='object')return JSON.stringify(v);
+  if(typeof v==='string'&&v.length>32000)return v.slice(0,32000);
+  return v;
+}
+// every column that exists in any row, so nothing is left out
+function rawRows(rows){
+  const keys=[];(rows||[]).forEach(r=>Object.keys(r).forEach(k=>{if(!keys.includes(k))keys.push(k);}));
+  return(rows||[]).map(r=>{const o={};keys.forEach(k=>o[k]=xCell(r[k]));return o;});
+}
+function addSheet(XLSX,wb,name,rows,emptyNote){
+  const data=rows&&rows.length?rows:[{'—':emptyNote||'Καμία εγγραφή'}];
+  const ws=XLSX.utils.json_to_sheet(data);
+  const keys=Object.keys(data[0]);
+  ws['!cols']=keys.map(k=>{const longest=Math.max(String(k).length,...data.slice(0,200).map(r=>String(r[k]??'').length));return{wch:Math.min(45,Math.max(8,longest+2))};});
+  ws['!autofilter']={ref:ws['!ref']};
+  XLSX.utils.book_append_sheet(wb,ws,name.slice(0,31));
+}
+async function exportBackupXlsx(){
+  const btn=document.getElementById('btn-export');
+  if(btn){btn.disabled=true;btn.textContent='…';}
+  try{
+    const XLSX=await loadXlsxLib();
+    // fresh copy of everything from the database
+    await Promise.all([loadItems(),loadAllLogs(),loadArchivedItems(),loadOutfitUniforms(),loadSavedSets()]);
+    const today=todayStr();
+    const uniName=id=>{const u=outfitUniforms.find(x=>x.id===id);return u?u.name:id;};
+    const occName=k=>{const o=OCCASION_LIST.find(x=>x.key===k);return o?o.label:k;};
+    const itemName=id=>{const i=allItems.find(x=>x.id===id);if(i)return i.title;const a=archivedItems.find(x=>x.original_id===id);return a?a.title+' (Gone)':'(διαγραμμένο)';};
+    const itemCat=id=>{const i=allItems.find(x=>x.id===id)||archivedItems.find(x=>x.original_id===id);return i?[i.cat1||i.category,i.cat2].filter(Boolean).join(' · '):null;};
+
+    const wardrobeRows=allItems.map(i=>{
+      const x=getExcellentTarget(i);const cpw=getCPW(i);
+      return{
+        'Τίτλος':i.title,'Μάρκα':i.brand,'Κατηγορία':i.cat1||i.category,'Υποκατηγορία':i.cat2,
+        'Χρώμα':i.color,'Σχέδιο':i.pattern,'Σύνθεση':formatMaterialDisplay(i.material)||null,'Μέγεθος':i.size,'Εποχή':i.season,
+        'Τιμή €':xRound(parseFloat(i.price)),'Τρόπος απόκτησης':i.acquisition_type,'Αγορά (έτος)':i.purchase_year,'Αγορά (μήνας)':i.purchase_month,
+        'Χρήσεις πριν το app':i.prev_worn||0,'Χρήσεις ημερολογίου':getWearCount(i.id),'Χρήσεις σύνολο':getTotalWear(i),
+        'Τελευταία χρήση':getLastWorn(i.id),'Χρήσεις / χρόνο':xRound(getUsageRate(i),1),
+        'CPW τώρα €':xRound(cpw),'Target CPW €':x?x.target:null,'Χρήσεις για στόχο 🏆':x?x.needed:null,'Πρόοδος στόχου %':x?x.pct:null,
+        'ΔΑΝ™':getWPS(i),'Portfolio':getPortfolioType(i),'Conscious score':i.conscious_score,
+        '♥ Αγαπημένο':isFavorite(i)?'Ναι':'','⚠ Review':isReview(i)?'Ναι':'','🚩 Αφόρετο':isNeverWornFlag(i)?'Ναι':'',
+        'Feeling':i.feeling,'Face effect':i.face_effect,'Μανίκι':i.sleeve_length,'Μήκος':i.length,
+        'Περιστάσεις':(i.occasions||[]).map(occName).join(', ')||null,'Uniforms':(i.uniforms||[]).map(uniName).join(', ')||null,
+        'Σημειώσεις':i.notes,'Φωτογραφία':i.photo_url
+      };
+    }).sort((a,b)=>String(a['Κατηγορία']||'').localeCompare(String(b['Κατηγορία']||''))||String(a['Υποκατηγορία']||'').localeCompare(String(b['Υποκατηγορία']||''))||String(a['Τίτλος']||'').localeCompare(String(b['Τίτλος']||'')));
+
+    const goneRows=archivedItems.map(a=>({
+      'Τίτλος':a.title,'Μάρκα':a.brand,'Κατηγορία':a.cat1||a.category,'Υποκατηγορία':a.cat2,'Χρώμα':a.color,
+      'Τιμή €':xRound(parseFloat(a.price)),'Χρήσεις':a.total_wear_at_archive,'CPW €':xRound(parseFloat(a.cpw_at_archive)),
+      'Τρόπος αποχώρησης':a.archive_method,'Λόγος':a.archive_reason,'Τιμή πώλησης €':xRound(parseFloat(a.sold_price)),
+      'Ημ. αποχώρησης':a.archived_at?String(a.archived_at).slice(0,10):null,'Αγορά (έτος)':a.purchase_year,'Σημειώσεις':a.archive_notes
+    }));
+
+    const logRows=wearLogs.map(l=>({'Ημερομηνία':l.worn_date,'Κομμάτι':itemName(l.wardrobe_item_id),'Κατηγορία':itemCat(l.wardrobe_item_id)}))
+      .sort((a,b)=>String(b['Ημερομηνία']).localeCompare(String(a['Ημερομηνία'])));
+
+    const setRows=savedSets.map(st=>({
+      'Σετ':st.name,'Κομμάτια':(st.item_ids||[]).map(itemName).join(' + '),'Περίσταση':st.occasion?occName(st.occasion):null,
+      'Εποχή':st.season?(SET_SEASON_LABELS[st.season]||st.season):null,'Φορέθηκε (φορές)':setWearCount(st.id),'Τελευταία φορά':setLastWorn(st.id),'Σημειώσεις':st.notes
+    }));
+
+    const uniRows=outfitUniforms.map(u=>({'Uniform':u.name,'Περιγραφή':u.description,'Χρώματα':Array.isArray(u.colors)?u.colors.join(', '):u.colors,'Style notes':u.style_notes,
+      'Κομμάτια στη ντουλάπα':allItems.filter(i=>(i.uniforms||[]).includes(u.id)).length}));
+
+    const totalValue=allItems.reduce((s,i)=>s+(parseFloat(i.price)||0),0);
+    const infoRows=[
+      {'Στοιχείο':'Backup από','Τιμή':'Wardrobe Tracker · Fashion Analysis by Danai'},
+      {'Στοιχείο':'Λογαριασμός','Τιμή':currentUser?currentUser.email:''},
+      {'Στοιχείο':'Ημερομηνία εξαγωγής','Τιμή':new Date().toLocaleString('el-GR')},
+      {'Στοιχείο':'Κομμάτια στη ντουλάπα','Τιμή':allItems.length},
+      {'Στοιχείο':'Αξία ντουλάπας €','Τιμή':xRound(totalValue)},
+      {'Στοιχείο':'Κομμάτια στο Gone','Τιμή':archivedItems.length},
+      {'Στοιχείο':'Καταγεγραμμένες χρήσεις (ημερολόγιο)','Τιμή':wearLogs.length},
+      {'Στοιχείο':'Sets','Τιμή':setsTableMissing?'—':savedSets.length},
+      {'Στοιχείο':'Uniforms','Τιμή':outfitUniforms.length},
+      {'Στοιχείο':'Σημείωση','Τιμή':'Τα φύλλα «raw_…» είναι ακριβές αντίγραφο των πινάκων της βάσης (όλες οι στήλες, με τα ids) — κράτα τα για πλήρες backup.'}
+    ];
+
+    const wb=XLSX.utils.book_new();
+    addSheet(XLSX,wb,'Πληροφορίες',infoRows);
+    addSheet(XLSX,wb,'Ντουλάπα',wardrobeRows,'Η ντουλάπα είναι άδεια');
+    addSheet(XLSX,wb,'Gone',goneRows,'Κανένα κομμάτι στο Gone');
+    addSheet(XLSX,wb,'Ημερολόγιο χρήσεων',logRows,'Καμία καταγραφή');
+    addSheet(XLSX,wb,'Sets',setRows,setsTableMissing?'Οι πίνακες των Sets δεν υπάρχουν':'Κανένα σετ');
+    addSheet(XLSX,wb,'Uniforms',uniRows,'Κανένα uniform');
+    addSheet(XLSX,wb,'raw_wardrobe',rawRows(allItems));
+    addSheet(XLSX,wb,'raw_wardrobe_archive',rawRows(archivedItems));
+    addSheet(XLSX,wb,'raw_wear_log',rawRows(wearLogs));
+    addSheet(XLSX,wb,'raw_outfit_uniforms',rawRows(outfitUniforms));
+    addSheet(XLSX,wb,'raw_outfit_sets',rawRows(savedSets));
+    addSheet(XLSX,wb,'raw_outfit_set_wears',rawRows(setWears));
+    XLSX.writeFile(wb,`wardrobe-backup-${today}.xlsx`);
+    showToast(`📥 Backup: ${allItems.length} κομμάτια · ${wearLogs.length} χρήσεις`);
+  }catch(e){
+    console.error('Export error',e);
+    showToast('Σφάλμα εξαγωγής: '+(e.message||e));
+  }finally{
+    if(btn){btn.disabled=false;btn.innerHTML='📥<span class="exp-txt"> Excel</span>';}
+  }
+}
+
 function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);}
 
 // secret import unlock: press "i" 3x

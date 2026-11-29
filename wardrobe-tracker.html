@@ -60,7 +60,13 @@ body{font-family:var(--font-sans);font-weight:300;background:var(--bg);color:var
 .user-info{font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:rgba(255,255,255,0.5);}
 .btn-logout{font-family:var(--font-sans);font-size:9px;letter-spacing:0.09em;text-transform:uppercase;background:#C8962E;border:none;color:white;padding:5px 9px;cursor:pointer;border-radius:6px;transition:opacity 0.2s;}
 .btn-logout:hover{opacity:0.85;}
-@media(max-width:480px){.exp-txt{display:none;}}
+/* Header buttons: text on desktop, emoji only on mobile (same as the Wishlist) */
+.hdr-ico{display:none;}
+@media(max-width:600px){
+  .hdr-txt{display:none;}
+  .hdr-ico{display:inline;}
+  .header-right .btn-logout,.header-right .btn-new-item{font-size:15px !important;line-height:1;padding:7px 10px !important;min-width:38px;display:inline-flex;align-items:center;justify-content:center;}
+}
 .btn-new-item{font-family:var(--font-sans);font-size:9px;letter-spacing:0.09em;text-transform:uppercase;background:#C8962E;color:white;border:none;padding:7px 14px;cursor:pointer;border-radius:6px;transition:opacity 0.2s;}
 
 /* BOTTOM NAV */
@@ -603,10 +609,10 @@ em{font-family:var(--font-script) !important;font-style:normal !important;font-w
   <div class="logo">Wardrobe <em>Tracker</em></div>
   <div class="header-right">
     <div class="user-info" id="user-display"></div>
-    <a href="wishlist.html" class="btn-logout" style="text-decoration:none;background:#5a4030;display:inline-flex;align-items:center;gap:4px;" title="Πήγαινε στο Wardrobe Wishlist">🛍 Wishlist</a>
-    <button class="btn-logout" id="btn-export" onclick="exportBackupXlsx()" title="Κατέβασε όλα σου τα δεδομένα σε Excel (backup — δεν αλλάζει τίποτα)">📥<span class="exp-txt"> Excel</span></button>
-    <button class="btn-logout" onclick="handleLogout()">Έξοδος</button>
-    <button class="btn-new-item" onclick="openItemModal()">+ Νέο</button>
+    <a href="wishlist.html" class="btn-logout" style="text-decoration:none;background:#5a4030;display:inline-flex;align-items:center;gap:4px;" title="Πήγαινε στο Wardrobe Wishlist" aria-label="Wardrobe Wishlist">🛍<span class="hdr-txt"> Wishlist</span></a>
+    <button class="btn-logout" id="btn-export" onclick="exportBackupXlsx()" title="Κατέβασε όλα σου τα δεδομένα σε Excel (backup — δεν αλλάζει τίποτα)">📥<span class="hdr-txt"> Excel</span></button>
+    <button class="btn-logout" onclick="handleLogout()" title="Έξοδος" aria-label="Έξοδος"><span class="hdr-ico">🚪</span><span class="hdr-txt">Έξοδος</span></button>
+    <button class="btn-new-item" onclick="openItemModal()" title="Νέο κομμάτι" aria-label="Νέο κομμάτι"><span class="hdr-ico">➕</span><span class="hdr-txt">+ Νέο</span></button>
   </div>
 </div>
 
@@ -4568,7 +4574,7 @@ async function exportBackupXlsx(){
     console.error('Export error',e);
     showToast('Σφάλμα εξαγωγής: '+(e.message||e));
   }finally{
-    if(btn){btn.disabled=false;btn.innerHTML='📥<span class="exp-txt"> Excel</span>';}
+    if(btn){btn.disabled=false;btn.innerHTML='📥<span class="hdr-txt"> Excel</span>';}
   }
 }
 

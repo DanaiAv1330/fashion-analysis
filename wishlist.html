@@ -296,6 +296,13 @@ header{background:var(--mocha);border-bottom:1px solid rgba(255,255,255,0.10);pa
 .btn-logout:hover{opacity:0.85;}
 .btn-new{font-family:var(--font-sans);font-size:9px;letter-spacing:0.09em;text-transform:uppercase;background:#FC75B4;color:white;border:none;padding:7px 14px;cursor:pointer;border-radius:6px;transition:opacity 0.2s;}
 .btn-new:hover{opacity:0.85;}
+/* Header buttons: text on desktop, emoji only on mobile */
+.hdr-ico{display:none;}
+@media(max-width:600px){
+  .hdr-txt{display:none;}
+  .hdr-ico{display:inline;}
+  .header-right .btn-logout,.header-right .btn-new{font-size:15px !important;line-height:1;padding:7px 10px !important;min-width:38px;justify-content:center;}
+}
 
 /* ── STATS ── */
 .stats-bar{display:flex;border-bottom:1px solid var(--border);background:var(--surface);overflow-x:auto;-webkit-overflow-scrolling:touch;}
@@ -654,19 +661,19 @@ header{border-bottom:none !important;box-shadow:none !important;}
     <div class="logo">Wardrobe <em>Wishlist</em></div>
     <div class="header-right">
       <div class="user-info" id="user-email-display"></div>
-      <a href="wardrobe-tracker.html" class="btn-logout" style="text-decoration:none;background:#5a4030;display:inline-flex;align-items:center;gap:4px;" title="Πήγαινε στο Wardrobe Tracker">👗 Tracker</a>
-      <button class="btn-logout" onclick="handleLogout()">Έξοδος</button>
-      <button class="btn-new" onclick="openInlineForm()" id="btn-new-main">+ Νέα Εγγραφή</button>
+      <a href="wardrobe-tracker.html" class="btn-logout" style="text-decoration:none;background:#5a4030;display:inline-flex;align-items:center;gap:4px;" title="Πήγαινε στο Wardrobe Tracker" aria-label="Wardrobe Tracker">👗<span class="hdr-txt"> Tracker</span></a>
+      <button class="btn-logout" onclick="handleLogout()" title="Έξοδος" aria-label="Έξοδος"><span class="hdr-ico">🚪</span><span class="hdr-txt">Έξοδος</span></button>
+      <button class="btn-new" onclick="openInlineForm()" id="btn-new-main" title="Νέα Εγγραφή" aria-label="Νέα Εγγραφή"><span class="hdr-ico">➕</span><span class="hdr-txt">+ Νέα Εγγραφή</span></button>
     </div>
   </header>
 
   <div style="background:var(--surface);border-bottom:1px solid var(--border);display:flex;overflow-x:auto;">
     <button class="app-tab active" onclick="showAppTab('wishlist',this)">📋 Wishlist</button>
-    <button class="app-tab" id="tab-neveragain" onclick="showAppTab('neveragain',this)">🚫 Never Again</button>
     <button class="app-tab" onclick="showAppTab('summary',this)">📊 Σύνοψη</button>
     <button class="app-tab" onclick="showAppTab('purchases',this)">🛍 Αγορές <span id="year-badge" style="font-size:9px;background:var(--accent-dim);color:var(--accent);border-radius:2px;padding:1px 5px;margin-left:4px;"></span></button>
     <button class="app-tab" onclick="showAppTab('archive',this)">📁 Αρχείο</button>
     <button class="app-tab" onclick="showAppTab('uniforms',this)">👗 Uniforms</button>
+    <button class="app-tab" id="tab-neveragain" onclick="showAppTab('neveragain',this)">🚫 Never Again</button>
   </div>
 
   <!-- ═══ TAB: WISHLIST ═══ -->
